@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocIntel — Document Intelligence</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%234338ca'/><path d='M10 8h8l4 4v12H10z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/><circle cx='17' cy='18' r='3' fill='none' stroke='%23fbbf24' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/features.css">
+<script>
+  try { const t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============ Sidebar ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo">
+        <svg width="22" height="22" viewBox="0 0 32 32" fill="none"><path d="M9 6h10l5 5v15H9z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="17" cy="18" r="3.4" stroke="var(--amber)" stroke-width="2.2"/><path d="m19.6 20.6 3 3" stroke="var(--amber)" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">DocIntel</div>
+        <div class="brand-sub">Ask your PDFs anything</div>
+      </div>
+      <button class="icon-btn only-mobile" id="closeSidebar" aria-label="Close">✕</button>
+    </div>
+
+    <label class="dropzone" id="dropzone" tabindex="0">
+      <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>
+      <div class="dz-icon">⇪</div>
+      <div class="dz-title">Drop PDFs here</div>
+      <div class="dz-sub">or click to browse · up to <span id="maxMb">50</span> MB each</div>
+      <div class="progress" id="uploadProgress" hidden><div></div></div>
+    </label>
+
+    <div class="sec-head">
+      <span>Library <span class="pill" id="docCount">0</span></span>
+      <span class="sec-actions">
+        <button class="link-btn" id="selAll">All</button>
+        <button class="link-btn" id="selNone">None</button>
+      </span>
+    </div>
+    <input class="mini-input" id="docFilter" placeholder="Filter documents…" autocomplete="off">
+    <div class="doc-list" id="docList"></div>
+
+    <div class="sec-head">
+      <span>Conversations</span>
+      <button class="link-btn" id="newChat">+ New</button>
+    </div>
+    <div class="chat-list" id="chatList"></div>
+
+    <div class="sidebar-foot">
+      <span class="badge" id="llmBadge" title="">…</span>
+      <span>
+        <button class="icon-btn" id="themeBtn" title="Toggle theme (T)" aria-label="Toggle theme">◐</button>
+        <button class="link-btn" id="logoutBtn" title="Sign out">Sign out</button>
+      </span>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- ============ Main ============ -->
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="openSidebar" aria-label="Menu">☰</button>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="ask">Ask</button>
+        <button class="tab" data-tab="search">Search</button>
+        <button class="tab" data-tab="insights">Insights</button>
+        <button class="tab" data-tab="compare">Compare</button>
+        <button class="tab" data-tab="extract">Extract</button>
+        <button class="tab" data-tab="study">Study</button>
+        <button class="tab" data-tab="saved">Saved <span class="pill" id="savedCount" hidden>0</span></button>
+      </nav>
+      <button class="btn sm" id="reportBtn" title="Export a report (PDF, Word, Markdown, HTML)">⤓ Report</button>
+      <div class="scope" id="scopeChip" title="Documents included in Ask and Search"></div>
+    </header>
+
+    <!-- Ask -->
+    <section class="view active" id="view-ask">
+      <div class="scroll" id="messages">
+        <div class="empty" id="askEmpty"></div>
+      </div>
+      <form class="composer" id="composer">
+        <div class="composer-box">
+          <textarea id="question" rows="1" placeholder="Ask a question about your documents…"></textarea>
+          <button class="send" id="sendBtn" type="submit" aria-label="Send">➤</button>
+        </div>
+        <div class="composer-meta">
+          <label>Passages <select id="topK"><option>4</option><option selected>6</option><option>8</option><option>10</option></select></label>
+          <span id="exportChat" class="link-btn" role="button" hidden>Export chat (.md)</span>
+          <span class="hint"><kbd>Enter</kbd> send · <kbd>Shift</kbd>+<kbd>Enter</kbd> newline · <kbd>/</kbd> focus · <kbd>T</kbd> theme</span>
+        </div>
+      </form>
+    </section>
+
+    <!-- Search -->
+    <section class="view" id="view-search">
+      <div class="scroll">
+        <form class="searchbar" id="searchForm">
+          <input id="searchInput" placeholder="Search across all selected PDFs — keywords, phrases or natural language…" autocomplete="off">
+          <div class="seg" id="modeSeg">
+            <button type="button" class="seg-btn active" data-mode="hybrid">Hybrid</button>
+            <button type="button" class="seg-btn" data-mode="keyword">Keyword</button>
+            <button type="button" class="seg-btn" data-mode="semantic">Semantic</button>
+          </div>
+          <button class="btn primary" type="submit">Search</button>
+        </form>
+        <div class="results-meta" id="searchMeta"></div>
+        <div id="searchResults"></div>
+      </div>
+    </section>
+
+    <!-- Insights -->
+    <section class="view" id="view-insights">
+      <div class="scroll" id="insightsBody"></div>
+    </section>
+
+    <!-- Compare -->
+    <section class="view" id="view-compare">
+      <div class="scroll">
+        <div class="row-between"><h2 class="h2">Compare documents</h2></div>
+        <form class="cmp-form" id="cmpForm">
+          <select id="cmpA" aria-label="Document A"></select>
+          <button class="btn" type="button" id="cmpSwap" title="Swap">⇄</button>
+          <select id="cmpB" aria-label="Document B"></select>
+          <button class="btn primary" type="submit" id="cmpGo">Compare</button>
+        </form>
+        <div id="cmpOut"></div>
+      </div>
+    </section>
+
+    <!-- Extract -->
+    <section class="view" id="view-extract">
+      <div class="scroll">
+        <div class="row-between"><h2 class="h2">Extract structured data</h2><span class="muted-note" id="exScope"></span></div>
+        <div class="card ex-controls">
+          <div class="ex-groups" id="exGroups">
+            <label><input type="checkbox" value="dates" checked> Dates</label>
+            <label><input type="checkbox" value="amounts" checked> Amounts</label>
+            <label><input type="checkbox" value="percentages" checked> Percentages</label>
+            <label><input type="checkbox" value="contacts" checked> Contacts</label>
+            <label><input type="checkbox" value="rules" checked> Rules &amp; requirements</label>
+          </div>
+          <div class="ex-custom">
+            <input id="exFields" placeholder="…or your own columns, e.g. Round, Date, Description  (uses your connected AI)" autocomplete="off">
+            <button class="btn primary" id="exGo">Extract</button>
+          </div>
+        </div>
+        <div id="exOut"></div>
+      </div>
+    </section>
+
+    <!-- Study -->
+    <section class="view" id="view-study">
+      <div class="scroll">
+        <div class="row-between"><h2 class="h2">Study tools</h2><select id="stDoc" aria-label="Document"></select></div>
+        <div class="seg st-seg" id="stSeg">
+          <button type="button" class="seg-btn active" data-mode="questions">Questions</button>
+          <button type="button" class="seg-btn" data-mode="faq">FAQ</button>
+          <button type="button" class="seg-btn" data-mode="quiz">Quiz</button>
+          <button type="button" class="seg-btn" data-mode="cards">Flashcards</button>
+        </div>
+        <div id="stBody"></div>
+      </div>
+    </section>
+
+    <!-- Saved -->
+    <section class="view" id="view-saved">
+      <div class="scroll">
+        <div class="row-between">
+          <h2 class="h2">Saved passages</h2>
+          <a class="btn" href="/api/bookmarks/export" id="exportSaved">Export .md</a>
+        </div>
+        <div id="savedList"></div>
+        <div class="row-between" style="margin-top:30px">
+          <h2 class="h2">Highlights &amp; notes</h2>
+        </div>
+        <div id="annotList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ Viewer ============ -->
+  <aside class="viewer" id="viewer" hidden>
+    <div class="viewer-head">
+      <div class="viewer-title">
+        <div class="viewer-doc" id="vDoc"></div>
+        <div class="viewer-page"><button class="icon-btn sm" id="vPrev" aria-label="Previous page">‹</button>
+          Page <span id="vPage">1</span> / <span id="vTotal">1</span>
+          <button class="icon-btn sm" id="vNext" aria-label="Next page">›</button></div>
+      </div>
+      <div class="viewer-actions">
+        <button class="icon-btn sm" id="vZoomOut" title="Zoom out">−</button>
+        <button class="icon-btn sm" id="vZoomIn" title="Zoom in">+</button>
+        <label class="toggle" title="Highlight matched terms"><input type="checkbox" id="vHl" checked><span>Highlights</span></label>
+        <a class="icon-btn sm" id="vOpen" target="_blank" title="Open original PDF">↗</a>
+        <button class="icon-btn sm" id="vClose" aria-label="Close viewer">✕</button>
+      </div>
+    </div>
+    <div class="annot-bar" id="annotBar">
+      <button class="btn sm" id="aMode" aria-pressed="false" title="Drag over text to highlight (H)">🖍 Highlight</button>
+      <span class="swatches" id="aColors" role="group" aria-label="Highlight colour">
+        <button type="button" class="sw yellow active" data-color="yellow" aria-label="Yellow"></button>
+        <button type="button" class="sw green" data-color="green" aria-label="Green"></button>
+        <button type="button" class="sw pink" data-color="pink" aria-label="Pink"></button>
+        <button type="button" class="sw blue" data-color="blue" aria-label="Blue"></button>
+      </span>
+      <span class="a-count" id="aCount"></span>
+      <a class="btn sm" id="aDownload" title="Download the PDF with your highlights and notes embedded">⬇ Annotated PDF</a>
+    </div>
+    <div class="viewer-passage" id="vPassage" hidden></div>
+    <div class="viewer-body" id="vBody">
+      <div class="page-wrap" id="pageWrap"><img id="vImg" alt="PDF page"><div class="annot-layer" id="annotLayer"></div></div>
+      <div class="spinner" id="vSpin"></div>
+    </div>
+  </aside>
+</div>
+<div class="annot-pop" id="annotPop" hidden>
+  <textarea id="apNote" rows="3" placeholder="Add a note…"></textarea>
+  <div class="ap-row">
+    <span class="swatches" id="apColors">
+      <button type="button" class="sw yellow" data-color="yellow" aria-label="Yellow"></button>
+      <button type="button" class="sw green" data-color="green" aria-label="Green"></button>
+      <button type="button" class="sw pink" data-color="pink" aria-label="Pink"></button>
+      <button type="button" class="sw blue" data-color="blue" aria-label="Blue"></button>
+    </span>
+    <button class="btn sm" id="apCopy">Copy text</button>
+    <button class="btn sm" id="apDel">Delete</button>
+    <button class="btn sm primary" id="apDone">Done</button>
+  </div>
+</div>
+
+<div class="modal" id="reportModal" hidden>
+  <form class="modal-card" id="reportForm">
+    <div class="row-between"><h3 style="margin:0">Export a report</h3><button type="button" class="icon-btn" id="rpClose" aria-label="Close">✕</button></div>
+    <label class="fld">Title<input id="rpTitle" value="DocIntel report" autocomplete="off"></label>
+    <div class="fld">Format
+      <div class="seg" id="rpFormat">
+        <button type="button" class="seg-btn active" data-fmt="pdf">PDF</button>
+        <button type="button" class="seg-btn" data-fmt="docx">Word</button>
+        <button type="button" class="seg-btn" data-fmt="md">Markdown</button>
+        <button type="button" class="seg-btn" data-fmt="html">HTML</button>
+      </div>
+    </div>
+    <div class="fld">Include
+      <label class="chk"><input type="checkbox" id="rpSummaries" checked> Document summaries &amp; key terms</label>
+      <label class="chk"><input type="checkbox" id="rpFacts" checked> Key facts (dates, amounts, contacts)</label>
+      <label class="chk"><input type="checkbox" id="rpChat"> <span>Current conversation <small id="rpChatNote"></small></span></label>
+      <label class="chk"><input type="checkbox" id="rpMarks" checked> Saved passages</label>
+      <label class="chk"><input type="checkbox" id="rpAnnots" checked> Highlights &amp; notes</label>
+    </div>
+    <div class="muted-note" id="rpScope"></div>
+    <div class="row-end"><button type="button" class="btn" id="rpCancel">Cancel</button><button class="btn primary" id="rpGo" type="submit">Download report</button></div>
+  </form>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<script src="/app.js"></script>
+<script src="/features.js"></script>
+</body>
+</html>
