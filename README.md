@@ -1,5 +1,7 @@
 # DocIntel — Document Intelligence with RAG
 
+[![tests](https://github.com/priiyanka-b/DocIntel/actions/workflows/tests.yml/badge.svg)](https://github.com/priiyanka-b/DocIntel/actions/workflows/tests.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 Upload contracts, policies and reports, then **search them and ask questions** with answers that cite the exact page — click a citation and the page opens with the matching words highlighted. Compare two versions of a document and pull dates, amounts and obligations into a table.
 
 Multi-user: each account sees only its own documents. Storage and search run on PostgreSQL + pgvector. Self-hosted: your PDFs stay on your server (only retrieved passages are sent to an LLM, and only if you connect one).
